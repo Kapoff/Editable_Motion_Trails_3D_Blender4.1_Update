@@ -6907,6 +6907,10 @@ class POSE_PT_Custom_Motion_Trail(bpy.types.Panel):
             col = layout.column(align=True)
             col.label(text='Bone is Connected: location is locked.',icon='ERROR')
             col.label(text='Use Rotation mode or disconnect in Edit Mode.')
+        space = context.space_data
+        if len(settings.active_trails) > 0 and space and space.type == 'VIEW_3D' and not space.overlay.show_extras:
+            #controls are empties, which the Extras overlay hides
+            layout.label(text='Overlays > Extras is off: controls hidden.',icon='ERROR')
         if settings.foldout:
             
             if settings.default_trail_mode =='ROTATION':
@@ -7376,7 +7380,7 @@ class MotionTrail3DSettings(PropertyGroup):
     relative_parent_bone : StringProperty(name='Relative Parent Bone')
 
     show_co : BoolProperty(name='Show Co',default=True,description='Show key (Co) controls')
-    show_handles : BoolProperty(name='Show Handles',default=True,description='Show handle controls')
+    show_handles : BoolProperty(name='Show Handles',default=True,description='Show handle controls. Auto/Vector handles convert to Aligned/Free when dragged')
     show_time : BoolProperty(name='Show Times',default=False,description='Show time (retiming) controls')
     show_identity_trail : BoolProperty(name='Show Identity Trail',default=False,description='Also draw the trail without parent/offset corrections')
     show_tracking : BoolProperty(name='Show TrackingPt Trails',default=True)
