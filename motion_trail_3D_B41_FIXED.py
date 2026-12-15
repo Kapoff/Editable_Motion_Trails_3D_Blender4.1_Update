@@ -3676,20 +3676,31 @@ class POSE_OT_CustomMotionTrail(bpy.types.Operator):
             self.update_control_hide_locked(settings)
 
         #opt-in: hide handle ctrls whose key handle type is not Free/Aligned (they cannot be dragged anyway)
+        #opt-in: show only ctrls of selected keys / keys near the current frame (dense keys)
         hide_ne = settings.hide_noneditable_handles and self.show_handles
-        if hide_ne or self.hidden_noneditable:
+        flt = settings.control_filter
+        if hide_ne or flt != 'ALL' or self.hidden_noneditable:
             channels = active_trail_data.channels
+            frame = bpy.context.scene.frame_current
             for i,triplet in enumerate(active_trail_data.triplet_buffer):
+                vis = flt == 'ALL'
                 ok_l = ok_r = self.show_handles and not hide_ne
                 for ci,channel in enumerate(channels):
-                    if hide_ne and channel and triplet[ci] is not None:
+                    if channel and triplet[ci] is not None:
                         key = channel.keyframe_points[triplet[ci]]
-                        ok_l = ok_l or is_handle_type_editable(key.handle_left_type)
-                        ok_r = ok_r or is_handle_type_editable(key.handle_right_type)
+                        if flt == 'SELECTED':
+                            vis = vis or key.select_control_point or key.select_left_handle or key.select_right_handle
+                        elif flt == 'NEAR':
+                            vis = vis or abs(key.co[0] - frame) <= settings.control_filter_range
+                        if hide_ne:
+                            ok_l = ok_l or is_handle_type_editable(key.handle_left_type)
+                            ok_r = ok_r or is_handle_type_editable(key.handle_right_type)
+                ok_l, ok_r, ok_c = ok_l and vis, ok_r and vis, self.show_co and vis
                 if key_objects.left[i].hide_viewport == ok_l: key_objects.left[i].hide_viewport = not ok_l
                 if key_objects.right[i].hide_viewport == ok_r: key_objects.right[i].hide_viewport = not ok_r
-            self.hidden_noneditable = hide_ne
-
+                if key_objects.co[i].hide_viewport == ok_c: key_objects.co[i].hide_viewport = not ok_c
+            self.hidden_noneditable = hide_ne or flt != 'ALL'
+                
         if (self.show_hidden_co != settings.show_hidden_co):
             self.show_hidden_co = settings.show_hidden_co
             for triplet_index, obj in enumerate(key_objects.co):
@@ -6949,6 +6960,9 @@ class POSE_PT_Custom_Motion_Trail(bpy.types.Panel):
             row.operator(POSE_OT_show_hidden_time.bl_idname,text='',icon='VIS_SEL_11',emboss=True)
             #else:
             #    col.label(text='Time Handles',icon = 'HIDE_OFF' )
+            col.prop(settings,'control_filter',text='')
+            if settings.control_filter == 'NEAR':
+                col.prop(settings,'control_filter_range')
             col.prop(settings,'lock_time_with_value',text='Lock Time With Value')
             col.prop(settings,'hide_noneditable_handles',text='Hide Non-Editable Handles',icon = 'HIDE_ON' if settings.hide_noneditable_handles else 'HIDE_OFF')
             col.prop(settings,'show_identity_trail',text='Identity Trail',icon = 'HIDE_OFF' if settings.show_identity_trail else 'HIDE_ON')
@@ -7386,6 +7400,13 @@ class MotionTrail3DSettings(PropertyGroup):
 
     show_co : BoolProperty(name='Show Co',default=True,description='Show key (Co) controls')
     show_handles : BoolProperty(name='Show Handles',default=True,description='Show handle controls. Auto/Vector handles convert to Aligned/Free when dragged')
+    control_filter : EnumProperty(items=[('ALL','Show All Keys','show controls of all keys'),
+                                        ('SELECTED','Selected Keys Only','show controls only for keys selected in the Graph Editor / Dope Sheet'),
+                                        ('NEAR','Near Current Frame','show controls only for keys near the current frame')],
+                                        name='Control Filter',
+                                        description='Reduce control clutter on dense keys. Only hides controls, no keyframe data changes',
+                                        default='ALL')
+    control_filter_range : IntProperty(name='Frame Range',default=10,min=1,description='Frames around the current frame whose key controls stay visible')
     lock_time_with_value : BoolProperty(name='Lock Time Controls With Value Controls',default=True,description='When value (Co/handle) controls are transformed together with time controls, only values change; keys are not retimed')
     show_time : BoolProperty(name='Show Times',default=False,description='Show time (retiming) controls')
     show_identity_trail : BoolProperty(name='Show Identity Trail',default=False,description='Also draw the trail without parent/offset corrections')
