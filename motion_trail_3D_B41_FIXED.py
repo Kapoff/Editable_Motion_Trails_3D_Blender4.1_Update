@@ -2505,6 +2505,7 @@ class POSE_OT_PathToMesh(bpy.types.Operator):
     bl_label = "Path To Mesh"
     bl_options = {'REGISTER', 'UNDO'}
 
+    as_curve = False
     head_to_tail : FloatProperty(name='Head Tail',default=0,soft_min=0,soft_max=1)
     @classmethod
     def poll(cls,context):
@@ -2555,6 +2556,16 @@ class POSE_OT_PathToMesh(bpy.types.Operator):
         len_verts = scene.frame_preview_end+1 - scene.frame_preview_start
         edges = [(i,i+1) for i in range(0,len_verts-1)]
         for index,item in enumerate(selected_items):
+            if self.as_curve:
+                curve = bpy.data.curves.new('path_'+item.name,'CURVE')
+                curve.dimensions = '3D'
+                spline = curve.splines.new('BEZIER')
+                spline.bezier_points.add(len_verts-1)
+                for bp,v in zip(spline.bezier_points,vertices_per_item[index]):
+                    bp.co = v
+                    bp.handle_left_type = bp.handle_right_type = 'AUTO'
+                context.view_layer.active_layer_collection.collection.objects.link(bpy.data.objects.new('path_'+item.name,curve))
+                continue
             obj = create_mesh(object_name='path_'+item.name,mesh_name='path_'+item.name)
             mesh = obj.data 
             mesh.from_pydata(vertices_per_item[index],edges,[])
@@ -2562,6 +2573,12 @@ class POSE_OT_PathToMesh(bpy.types.Operator):
         context.scene.frame_set(cached_frame)
 
         return {'FINISHED'}
+
+class POSE_OT_PathToCurve(POSE_OT_PathToMesh):
+    '''Generate Bezier curve from path (sampled once per frame over the preview range)'''
+    bl_idname = "pose.path_to_curve"
+    bl_label = "Path To Curve"
+    as_curve = True
 
 class POSE_OT_MotionTrailBeginTag(bpy.types.Operator):
     bl_idname = "pose.motion_trail_begin_tag"
@@ -7051,6 +7068,7 @@ class POSE_PT_Custom_Motion_Trail(bpy.types.Panel):
         row.operator(POSE_OT_InsertTrailKey.bl_idname,text='',icon='KEY_HLT')
         row.operator(POSE_OT_SmoothTrail.bl_idname,text='',icon='MOD_SMOOTH')
         row.operator(POSE_OT_PathToMesh.bl_idname,text='',icon='MESH_DATA')
+        row.operator(POSE_OT_PathToCurve.bl_idname,text='',icon='CURVE_BEZCURVE')
         row.prop(settings,'trail_use_depth',text='',icon='IMAGE_ZDEPTH')
         row.prop(settings,'increased_fcurve_update_while_playing',text='',icon='NEXT_KEYFRAME')
         row.prop(settings,'increased_ctrl_update_while_playing',text='',icon='FRAME_NEXT')
@@ -7787,6 +7805,7 @@ classes =  (Vector4Property,
             POSE_PT_Custom_Motion_Trail,
             MotionTrail3DSettings,
             POSE_OT_PathToMesh,
+            POSE_OT_PathToCurve,
             NULL_OT_NULL_OP,
             POSE_OT_CreateAxesTrackingPoints,
             POSE_OT_AddTrackingPoint,
