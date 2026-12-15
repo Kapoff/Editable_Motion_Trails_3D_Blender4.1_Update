@@ -3747,6 +3747,13 @@ class POSE_OT_CustomMotionTrail(bpy.types.Operator):
                 #filter to only ctrls part of trail, above condition True for all trail ctrls, indep. of target
                 if update.id.parent and (update.id.parent.name == self.all_control_points_root.name):
                     self.tmp_updated_objects.add(update.id)
+                    #ctrl dragged during playback: trail only syncs when stopped, so pause
+                    scr = bpy.context.screen
+                    if scr and scr.is_animation_playing:
+                        try:
+                            bpy.ops.screen.animation_cancel(restore_frame=False)
+                        except RuntimeError as e:
+                            print_time('could not pause playback: ' + str(e))
             action_updated = action_updated or (update.id.name == self.ptr_action.name and isinstance(update.id,bpy.types.Action))
             #if not self.ignore_control_update_once:
             #print_time('raw updated: ' + update.id.name)
