@@ -2676,6 +2676,27 @@ class POSE_OT_ReinitTrails(bpy.types.Operator):
             bpy.ops.pose.motion_trail_begin_tag('EXEC_DEFAULT',frame_preview_start=sc.frame_preview_start,frame_preview_end=sc.frame_preview_end)
         return {'FINISHED'}
 
+class POSE_OT_InsertTrailKey(bpy.types.Operator):
+    '''Insert a key at the current frame on the active trail target (location or rotation, per trail mode)'''
+    bl_idname = "pose.motion_trail_insert_key"
+    bl_label = "Insert Key On Trail"
+    bl_options = {'UNDO'}
+
+    @classmethod
+    def poll(cls,context):
+        target = context.active_pose_bone if context.mode == 'POSE' else context.active_object
+        return target is not None and get_registered_trailOp(target.name)[1] is not None
+
+    def execute(self, context):
+        target = context.active_pose_bone if context.mode == 'POSE' else context.active_object
+        trailOp = get_registered_trailOp(target.name)[1]
+        if trailOp.trail_mode == 'ROTATION':
+            prop = {'QUATERNION':'rotation_quaternion','AXIS_ANGLE':'rotation_axis_angle'}.get(target.rotation_mode,'rotation_euler')
+        else:
+            prop = 'location'
+        target.keyframe_insert(prop)
+        return {'FINISHED'}
+
 class POSE_OT_DeactivateAll(bpy.types.Operator):
     '''End all motion trails (also use when no trail shows as active but a new one cannot be started)'''
     bl_idname = "pose.motion_trail_deactivate_all"
@@ -6957,6 +6978,7 @@ class POSE_PT_Custom_Motion_Trail(bpy.types.Panel):
         #row.prop(settings,'add_tracking_point',text='',icon = 'PIVOT_CURSOR')
         #row.operator(POSE_OT_MeshFromTrackingPoints.bl_idname,text='',icon='OUTLINER_DATA_MESH')
         #row.operator(NULL_OT_NULL_OP.bl_idname,text='',icon='BLANK1')
+        row.operator(POSE_OT_InsertTrailKey.bl_idname,text='',icon='KEY_HLT')
         row.operator(POSE_OT_PathToMesh.bl_idname,text='',icon='MESH_DATA')
         row.prop(settings,'trail_use_depth',text='',icon='IMAGE_ZDEPTH')
         row.prop(settings,'increased_fcurve_update_while_playing',text='',icon='NEXT_KEYFRAME')
@@ -7685,6 +7707,7 @@ classes =  (Vector4Property,
             POSE_OT_MotionTrailBeginTag,
             POSE_OT_Deactivate,
             POSE_OT_DeactivateAll,
+            POSE_OT_InsertTrailKey,
             POSE_OT_ReinitTrails,
             POSE_OT_CustomMotionTrail,
             POSE_PT_Custom_Motion_Trail,
