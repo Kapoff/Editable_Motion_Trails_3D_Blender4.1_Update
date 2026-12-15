@@ -2288,6 +2288,31 @@ class POSE_OT_AddTrackingPoint(bpy.types.Operator):
         
         context.scene.frame_set(context.scene.frame_current)#redraw..
         return {'FINISHED'}
+class POSE_OT_AddTailTrackingPoint(bpy.types.Operator):
+    '''Add a display-only tracking point at the active bone tail'''
+    bl_idname = "pose.custom_motion_trail_add_tail_tracking_point"
+    bl_label = "Add Bone Tail Tracking Point"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls,context):
+        return context.active_pose_bone and context.mode=='POSE'
+
+    def execute(self, context):
+        prefs = context.preferences.addons[MotionTrailPreferences.bl_idname].preferences
+        bone = context.active_pose_bone
+        tracking_info = bone.motion_trail3D.tracking_points.add()
+        tracking_info.set_location((0,bone.length,0))#bone-local +Y is head to tail
+        tracking_info.name = 'bone_tail'
+        tracking_info.ptsize_tracking = prefs.ptsize_tracking
+        tracking_info.ptcolor_tracking_prior = prefs.ptcolor_tracking_prior
+        tracking_info.ptcolor_tracking_post = prefs.ptcolor_tracking_post
+        tracking_info.lcolor_tracking_prior = prefs.lcolor_tracking_prior
+        tracking_info.lcolor_tracking_post = prefs.lcolor_tracking_post
+        tracking_info.color_tracking_active = prefs.color_tracking_active
+        tracking_info.lsize_tracking = prefs.lsize_tracking
+        context.scene.frame_set(context.scene.frame_current)#redraw..
+        return {'FINISHED'}
 class POSE_OT_ResetTrackingPoint(bpy.types.Operator):
     '''Reset tracking point'''
     bl_idname = "pose.custom_motion_trail_reset_tracking_point"
@@ -7192,6 +7217,8 @@ def draw_tracker_panel(layout,settings,tracking_infos,is_bone):
         #row.operator(POSE_OT_AddTrackingPoint.bl_idname,text='',icon='PIVOT_CURSOR')
         op = row.operator(POSE_OT_AddTrackingPoint.bl_idname,text='',icon='PIVOT_CURSOR')
         op.is_bone=is_bone
+        if is_bone:
+            row.operator(POSE_OT_AddTailTrackingPoint.bl_idname,text='',icon='BONE_DATA')
         op = row.operator(POSE_OT_MeshFromTrackingPoints.bl_idname,text='',icon='OUTLINER_DATA_MESH')
         op.is_bone=is_bone
         op = row.operator(POSE_OT_CreateAxesTrackingPoints.bl_idname,text='',icon='OUTLINER_DATA_EMPTY')
@@ -7716,6 +7743,7 @@ classes =  (Vector4Property,
             NULL_OT_NULL_OP,
             POSE_OT_CreateAxesTrackingPoints,
             POSE_OT_AddTrackingPoint,
+            POSE_OT_AddTailTrackingPoint,
             POSE_OT_ResetTrackingPoint,
             POSE_OT_ClearTrackingPoint,
             POSE_OT_ClearTrackingPoints,
