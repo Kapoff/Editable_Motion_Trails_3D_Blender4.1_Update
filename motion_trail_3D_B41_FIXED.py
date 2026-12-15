@@ -6901,6 +6901,12 @@ class POSE_PT_Custom_Motion_Trail(bpy.types.Panel):
         row.prop(settings,'increased_ctrl_update_while_playing',text='',icon='FRAME_NEXT')
         #row.operator(NULL_OT_NULL_OP.bl_idname,text='',icon='BLANK1')
         row.prop(settings,'foldout',text='',icon='DOWNARROW_HLT' if settings.foldout else  'RIGHTARROW')
+        pose_bone = context.active_pose_bone if context.mode == 'POSE' else None
+        if pose_bone and pose_bone.bone.use_connect:
+            #Connected bones have no free location, so location handles cannot move
+            col = layout.column(align=True)
+            col.label(text='Bone is Connected: location is locked.',icon='ERROR')
+            col.label(text='Use Rotation mode or disconnect in Edit Mode.')
         if settings.foldout:
             
             if settings.default_trail_mode =='ROTATION':
