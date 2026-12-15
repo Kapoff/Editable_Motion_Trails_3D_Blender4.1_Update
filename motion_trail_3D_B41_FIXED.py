@@ -2642,6 +2642,9 @@ class POSE_OT_MotionTrailBeginTag(bpy.types.Operator):
     def invoke_trail(self,context):
         #todo: if obj mode, go through all selected objects and call trail op on them.... but trail op itself looks for the target... so will need to either override context or set prop between op calls
         #convenience: default to creating action if it doesn't exist
+        if context.active_object.library and not context.active_object.override_library:
+            self.report({'WARNING'}, "Motion Trail: object is linked from a library (read-only). Make a Library Override first.")
+            return False
         animation_data = context.active_object.animation_data
         act = animation_data.action if animation_data else None
         #an active action without fcurves (for this object's slot) counts as no action
