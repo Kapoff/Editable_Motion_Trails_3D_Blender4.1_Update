@@ -2784,6 +2784,28 @@ class POSE_OT_SmoothTrail(bpy.types.Operator):
         scene.frame_set(scene.frame_current)#redraw..
         return {'FINISHED'}
 
+class POSE_OT_FitControlScale(bpy.types.Operator):
+    '''Resize trail controls to suit the current 3D view zoom'''
+    bl_idname = "pose.motion_trail_fit_control_scale"
+    bl_label = "Fit Control Size To View"
+    bl_options = {'UNDO'}
+
+    @classmethod
+    def poll(cls,context):
+        return context.region_data is not None
+
+    def execute(self, context):
+        region,rv3d = context.region,context.region_data
+        start = view3d_utils.region_2d_to_location_3d(region, rv3d, Vector((0,0)),Vector((0,0,1)))
+        end = view3d_utils.region_2d_to_location_3d(region, rv3d, 6.0 * Vector((1.414,1.414)),Vector((0,0,1)))
+        base = (end - start).magnitude
+        #zero when 3DView is perspective instead of orthogonal (same fallback as trail start)
+        base = .5 if base < .001 else base * .5
+        settings = context.scene.motion_trail3D_settings
+        settings.location_controller_scale = base
+        settings.rotation_controller_scale = base * 10.0
+        return {'FINISHED'}
+
 class POSE_OT_DeactivateAll(bpy.types.Operator):
     '''End all motion trails (also use when no trail shows as active but a new one cannot be started)'''
     bl_idname = "pose.motion_trail_deactivate_all"
@@ -7155,6 +7177,7 @@ class POSE_PT_Custom_Motion_Trail(bpy.types.Panel):
             row = layout.row(align=True)
             row.prop(settings,'is_view_based_scaling_rot',text='' )
             row.prop(settings,'rotation_controller_scale')
+            layout.operator(POSE_OT_FitControlScale.bl_idname,icon='ZOOM_ALL')
 
             col = layout.column(align=True)
             row = col.row(align=True)
@@ -7806,6 +7829,7 @@ classes =  (Vector4Property,
             MotionTrail3DSettings,
             POSE_OT_PathToMesh,
             POSE_OT_PathToCurve,
+            POSE_OT_FitControlScale,
             NULL_OT_NULL_OP,
             POSE_OT_CreateAxesTrackingPoints,
             POSE_OT_AddTrackingPoint,
