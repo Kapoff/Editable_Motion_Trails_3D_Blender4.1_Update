@@ -2682,6 +2682,7 @@ class POSE_OT_CustomMotionTrail(bpy.types.Operator):
         self.show_time = False
         self.show_co = False
         self.show_handles = False
+        self.hidden_noneditable = False
         self.show_hidden_time = False
         self.show_hidden_co = False
         self.show_hidden_handles = False
@@ -3669,7 +3670,22 @@ class POSE_OT_CustomMotionTrail(bpy.types.Operator):
                 #hide_viewport = True means Alt+H wont show the control again, trail-hidden controls stay hidden.
                 obj.hide_viewport = hide 
             self.update_control_hide_locked(settings)
-                
+
+        #opt-in: hide handle ctrls whose key handle type is not Free/Aligned (they cannot be dragged anyway)
+        hide_ne = settings.hide_noneditable_handles and self.show_handles
+        if hide_ne or self.hidden_noneditable:
+            channels = active_trail_data.channels
+            for i,triplet in enumerate(active_trail_data.triplet_buffer):
+                ok_l = ok_r = self.show_handles and not hide_ne
+                for ci,channel in enumerate(channels):
+                    if hide_ne and channel and triplet[ci] is not None:
+                        key = channel.keyframe_points[triplet[ci]]
+                        ok_l = ok_l or is_handle_type_editable(key.handle_left_type)
+                        ok_r = ok_r or is_handle_type_editable(key.handle_right_type)
+                if key_objects.left[i].hide_viewport == ok_l: key_objects.left[i].hide_viewport = not ok_l
+                if key_objects.right[i].hide_viewport == ok_r: key_objects.right[i].hide_viewport = not ok_r
+            self.hidden_noneditable = hide_ne
+
         if (self.show_hidden_co != settings.show_hidden_co):
             self.show_hidden_co = settings.show_hidden_co
             for triplet_index, obj in enumerate(key_objects.co):
@@ -6915,6 +6931,7 @@ class POSE_PT_Custom_Motion_Trail(bpy.types.Panel):
             row.operator(POSE_OT_show_hidden_time.bl_idname,text='',icon='VIS_SEL_11',emboss=True)
             #else:
             #    col.label(text='Time Handles',icon = 'HIDE_OFF' )
+            col.prop(settings,'hide_noneditable_handles',text='Hide Non-Editable Handles',icon = 'HIDE_ON' if settings.hide_noneditable_handles else 'HIDE_OFF')
             col.prop(settings,'show_identity_trail',text='Identity Trail',icon = 'HIDE_OFF' if settings.show_identity_trail else 'HIDE_ON')
 
             #layout.separator()
@@ -7355,6 +7372,7 @@ class MotionTrail3DSettings(PropertyGroup):
     show_tracking : BoolProperty(name='Show TrackingPt Trails',default=True)
     show_hidden_co : BoolProperty(name='Show Hidden Co',default=False)
     show_hidden_handles : BoolProperty(name='Show Hidden Handles',default=False)
+    hide_noneditable_handles : BoolProperty(name='Hide Non-Editable Handles',default=False,description='Hide handle controls of keys whose handle type is not Free or Aligned (Auto, Vector), so they do not overlap or block selection')
     show_hidden_time : BoolProperty(name='Show Hidden Times',default=False)
 
     tracker_use_depth : BoolProperty(name='Tracker Use Depth Buffer',default=False)
