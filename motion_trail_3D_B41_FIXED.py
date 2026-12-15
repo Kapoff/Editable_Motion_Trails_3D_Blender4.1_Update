@@ -4199,6 +4199,10 @@ class POSE_OT_CustomMotionTrail(bpy.types.Operator):
         view3D_changed = True#self.perspective_matrix == context.region_data.perspective_matrix
         value_objects_changed  =  len(updated_objects.ptr_left) > 0 or len(updated_objects.ptr_co) > 0 or len(updated_objects.ptr_right) > 0
         time_objects_changed  =  len(updated_time_objects.ptr_left) > 0 or len(updated_time_objects.ptr_co) > 0 or len(updated_time_objects.ptr_right) > 0
+        if time_objects_changed and value_objects_changed and settings.lock_time_with_value and not self.is_rotation_mode():
+            #time ctrls swept up in a value-ctrl selection must not retime keys
+            updated_time_objects.clear()
+            time_objects_changed = False
         any_objects_changed  =  value_objects_changed or time_objects_changed
         prev_time_objects_changed = len(prev_updated_time_objects.ptr_left) > 0 or len(prev_updated_time_objects.ptr_co) > 0 or len(prev_updated_time_objects.ptr_right) > 0
         
@@ -6945,6 +6949,7 @@ class POSE_PT_Custom_Motion_Trail(bpy.types.Panel):
             row.operator(POSE_OT_show_hidden_time.bl_idname,text='',icon='VIS_SEL_11',emboss=True)
             #else:
             #    col.label(text='Time Handles',icon = 'HIDE_OFF' )
+            col.prop(settings,'lock_time_with_value',text='Lock Time With Value')
             col.prop(settings,'hide_noneditable_handles',text='Hide Non-Editable Handles',icon = 'HIDE_ON' if settings.hide_noneditable_handles else 'HIDE_OFF')
             col.prop(settings,'show_identity_trail',text='Identity Trail',icon = 'HIDE_OFF' if settings.show_identity_trail else 'HIDE_ON')
 
@@ -7381,6 +7386,7 @@ class MotionTrail3DSettings(PropertyGroup):
 
     show_co : BoolProperty(name='Show Co',default=True,description='Show key (Co) controls')
     show_handles : BoolProperty(name='Show Handles',default=True,description='Show handle controls. Auto/Vector handles convert to Aligned/Free when dragged')
+    lock_time_with_value : BoolProperty(name='Lock Time Controls With Value Controls',default=True,description='When value (Co/handle) controls are transformed together with time controls, only values change; keys are not retimed')
     show_time : BoolProperty(name='Show Times',default=False,description='Show time (retiming) controls')
     show_identity_trail : BoolProperty(name='Show Identity Trail',default=False,description='Also draw the trail without parent/offset corrections')
     show_tracking : BoolProperty(name='Show TrackingPt Trails',default=True)
