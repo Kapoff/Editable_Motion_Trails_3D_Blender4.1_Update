@@ -2869,6 +2869,7 @@ class POSE_OT_CustomMotionTrail(bpy.types.Operator):
 
         self.ptr_active_object = None 
         self.active_object = None
+        self.stale_check_frame = None
 
         self.updated_active_object=False
         #avoid circular updates when we sync fcruve data to object data
@@ -3980,6 +3981,18 @@ class POSE_OT_CustomMotionTrail(bpy.types.Operator):
             #if  self.ignore_control_update_once and len(self.allowed_control_update) == 0:
             #    print_time('ignored yet allowed is empty??: ' + update.id.name + '  ' + time_string())
         
+        #frame changes move animated parents legitimately (cache is per frame), so only flag edits made on a still frame
+        frame_still = self.stale_check_frame == scene.frame_current
+        self.stale_check_frame = scene.frame_current
+        info = self.get_trail_info()
+        if frame_still and not info.is_stale:
+            watched = {con.target.name for con in self.target.constraints if getattr(con,'target',None)}
+            parent = (self.active_object if self.is_target_bone() else self.target).parent
+            while parent:
+                watched.add(parent.name)
+                parent = parent.parent
+            info.is_stale = any(u.is_updated_transform and u.id.name in watched for u in depsgraph.updates)
+
         updated_objects = active_trail_data.updated_objects
         updated_time_objects = active_trail_data.updated_time_objects
         key_objects = active_trail_data.key_objects
@@ -5532,6 +5545,7 @@ class POSE_OT_CustomMotionTrail(bpy.types.Operator):
         if trailOp.refresh:
             #todo: reapply relative parent cache/dep. cache
             trailOp.refresh = False 
+            trailOp.is_stale = False
             #these will re-eval next frame
             self.apply_trail_dependency_flags_change(True)
             self.relative_parent_check_flags_change(True)
@@ -7234,6 +7248,8 @@ class POSE_PT_Custom_Motion_Trail_Active_Trails(bpy.types.Panel):
 
             expanded = trailOp.expanded
 
+            if trailOp.is_stale:
+                layout.label(text='Parent/constraint changed: click refresh',icon='ERROR')
             if not expanded:
                 #row.prop(trailOp,'target_name',text='')
                 row.prop(trailOp,'target_name',text='')
@@ -7511,6 +7527,8 @@ class TrailOp(PropertyGroup):
     target_name : StringProperty('Target',description='WARNING: Do not change this value. It\'s only editable to allow quick copy+pasting as a dependency trail name',get=get_name,set=set_name)
     is_active : BoolProperty('Is Active')
     refresh : BoolProperty('Refresh',default=False)    
+    #parent chain / constraint target edited since the parent cache was built; cleared by refresh
+    is_stale : BoolProperty(default=False)
     undo_tracker : IntProperty(default=0)
     render_trail : BoolProperty(name='Render',default=True)
 
