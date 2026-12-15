@@ -7465,8 +7465,14 @@ class DNS_Handle_3DViewDrawHandler:
         self.name = name
         #In 2.80, depth works with POST_VIEW but not PRE_VIEW, the opposite for 2.79..
 
-        self._handle = bpy.types.SpaceView3D.draw_handler_add(callback, args, 'WINDOW', 'POST_VIEW')
-        dns[name] = self 
+        def guarded(*a):
+            try:
+                callback(*a)
+            except ReferenceError:
+                #operator instance freed (undo/reload/unregister): drop handler, deferred since removing mid-draw is unsafe
+                bpy.app.timers.register(lambda: dns.get(self.name) is self and self.remove_callback())
+        self._handle = bpy.types.SpaceView3D.draw_handler_add(guarded, args, 'WINDOW', 'POST_VIEW')
+        dns[name] = self
 
     def remove_callback(self):
         if self.name in dns:
@@ -7629,6 +7635,10 @@ def dns_try_remove_handle(handle_name):
 def unregister_handles():
     print('unregistering handles')
     dns_try_remove_handle(TAG_root_ordered_callback)
+    #per-trail draw handlers are keyed by target name; remove all (type name match survives module reload)
+    for v in list(dns.values()):
+        if type(v).__name__ == 'DNS_Handle_3DViewDrawHandler':
+            v.remove_callback()
 
 #unregister()
 if __name__ == "__main__":
