@@ -2,17 +2,6 @@
 This addon is provided under GNU General Public License
 Build as of 8/26/24
 '''
-bl_info = {
-    "name": "Motion Trail 3D",
-    "author": "Wayde Brandon Moss",
-    "version": (1, 2,26,20),
-    "blender": (5, 2, 0),
-    "location": "(PoseMode) View3D > UI Panel > Tool > Motion Trail 3D",
-    "description": "Provides 3DView editable motion trails for animating bones and objects",
-    "category": "Animation",
-    }
-
-
 import functools
 import datetime 
 import bpy
@@ -7645,7 +7634,7 @@ class MotionTrail3DPropertyBone(PropertyGroup):
 class MotionTrailPreferences(AddonPreferences):
     # this must match the add-on name, use '__package__'
     # when defining this in a submodule of a python package.
-    bl_idname = __name__
+    bl_idname = __package__
 
     ptcolor_prior_frames : FloatVectorProperty(name='Point Pre Frame Color', soft_min=0,soft_max=1,subtype='COLOR',default =(1,1,1))
     ptcolor_post_frames : FloatVectorProperty(name='Point Post Frame Color',soft_min=0,soft_max=1, subtype='COLOR',default =(1,1,1))
