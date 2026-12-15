@@ -2051,6 +2051,7 @@ class NULL_OT_NULL_OP(bpy.types.Operator):
         return {'FINISHED'}
         
 class POSE_OT_show_hidden_co(bpy.types.Operator):
+    '''Unhide key (Co) controls hidden with H (trail-hidden controls stay hidden)'''
     bl_idname = "pose.show_hidden_co"
     bl_label = "Show Hidden Co"
     bl_options = {'INTERNAL'}
@@ -2062,6 +2063,7 @@ class POSE_OT_show_hidden_co(bpy.types.Operator):
         
         return {'FINISHED'}
 class POSE_OT_show_hidden_handles(bpy.types.Operator):
+    '''Unhide handle controls hidden with H (trail-hidden controls stay hidden)'''
     bl_idname = "pose.show_hidden_handles"
     bl_label = "Show Hidden Handles"
     bl_options = {'INTERNAL'}
@@ -2074,6 +2076,7 @@ class POSE_OT_show_hidden_handles(bpy.types.Operator):
         
         return {'FINISHED'}
 class POSE_OT_show_hidden_time(bpy.types.Operator):
+    '''Unhide time controls hidden with H (trail-hidden controls stay hidden)'''
     bl_idname = "pose.show_hidden_time"
     bl_label = "Show Hidden Time"
     bl_options = {'INTERNAL'}
@@ -2529,6 +2532,7 @@ class POSE_OT_PathToMesh(bpy.types.Operator):
 class POSE_OT_MotionTrailBeginTag(bpy.types.Operator):
     bl_idname = "pose.motion_trail_begin_tag"
     bl_label = "** BEGIN Motion Trail **"
+    bl_description = 'Start a motion trail on the selected objects or pose bones'
     #bugfix: do not use 'REGISTER', changing timeline range using redo panel results in bugs on next trail activate. 
     #such support isn't recommended anyways. Why start a trail just to change its preview range immediately afterwards.
     bl_options = { 'UNDO'}
@@ -2628,7 +2632,7 @@ class POSE_OT_MotionTrailBeginTag(bpy.types.Operator):
         
 
 class POSE_OT_DeactivateAll(bpy.types.Operator):
-    '''This should only be used in the case where no trail is active but you're unable to start a new one'''
+    '''End all motion trails (also use when no trail shows as active but a new one cannot be started)'''
     bl_idname = "pose.motion_trail_deactivate_all"
     bl_label = "*Trail Deactivate All"
     bl_options = {'REGISTER', 'UNDO'}
@@ -2646,7 +2650,7 @@ class POSE_OT_DeactivateAll(bpy.types.Operator):
             
         return {'FINISHED'}
 class POSE_OT_Deactivate(bpy.types.Operator):
-    '''This should only be used in the case where no trail is active but you're unable to start a new one'''
+    '''End this motion trail'''
     bl_idname = "pose.motion_trail_deactivate"
     bl_label = "*Deactivate Trail"
     bl_options = {'REGISTER', 'UNDO'}
@@ -7345,7 +7349,7 @@ class MotionTrail3DSettings(PropertyGroup):
     is_view_based_scaling_loc : BoolProperty(name='View-Dependent Location Control Scale',description='On trail start, automatically calculate control scales',default=True)
     is_view_based_scaling_rot : BoolProperty(name='View-Dependent Rotation Control Scale ',description='On trail start, automatically calculate control scales',default=True)
 
-    trail_use_depth : BoolProperty(name='Trail Use Depth Buffer',default=False)
+    trail_use_depth : BoolProperty(name='Trail Use Depth Buffer',default=False,description='Hide trail parts behind scene geometry')
     #limit_control_visibility : PointerProperty(type=ControlVisiblity)
 
     location_controller_scale : FloatProperty(name='Loc Ctrl Scale', default = 1,precision=4,step=1,soft_min=.000001,min=.000001)
@@ -7365,10 +7369,10 @@ class MotionTrail3DSettings(PropertyGroup):
     relative_parent_object : StringProperty(name='Relative Parent')
     relative_parent_bone : StringProperty(name='Relative Parent Bone')
 
-    show_co : BoolProperty(name='Show Handles',default=True)
-    show_handles : BoolProperty(name='Show Handles',default=True)
-    show_time : BoolProperty(name='Show Times',default=False)
-    show_identity_trail : BoolProperty(name='Show Identity Trail',default=False)
+    show_co : BoolProperty(name='Show Co',default=True,description='Show key (Co) controls')
+    show_handles : BoolProperty(name='Show Handles',default=True,description='Show handle controls')
+    show_time : BoolProperty(name='Show Times',default=False,description='Show time (retiming) controls')
+    show_identity_trail : BoolProperty(name='Show Identity Trail',default=False,description='Also draw the trail without parent/offset corrections')
     show_tracking : BoolProperty(name='Show TrackingPt Trails',default=True)
     show_hidden_co : BoolProperty(name='Show Hidden Co',default=False)
     show_hidden_handles : BoolProperty(name='Show Hidden Handles',default=False)
