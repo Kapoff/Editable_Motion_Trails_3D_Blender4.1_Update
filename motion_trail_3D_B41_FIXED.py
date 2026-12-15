@@ -377,6 +377,15 @@ def cleanup_orphan_trails(*_):
     except Exception as e:
         print_time('orphan trail cleanup failed: ' + str(e))
 
+def trail_is_live(target_name):
+    '''a saved trail entry has no running trail after file load (no draw handler); drop such a stale entry so a new trail can start'''
+    _,item = get_registered_trailOp(target_name)
+    if item is not None and target_name not in dns:
+        unregister_trailOp(target_name)
+        cleanup_orphan_trails()
+        return False
+    return item is not None
+
 def create_mesh(object_name='object',mesh_name='mesh'):
     data = bpy.data
     scene = bpy.context.scene
@@ -2570,7 +2579,7 @@ class POSE_OT_MotionTrailBeginTag(bpy.types.Operator):
             added = False 
             for target in context.selected_pose_bones:
                 
-                _,trail_exists = get_registered_trailOp(target.name) 
+                trail_exists = trail_is_live(target.name)
                 if not trail_exists:
                     context.active_pose_bone = target 
                     #in case in multi-object pose mode 
@@ -2589,7 +2598,7 @@ class POSE_OT_MotionTrailBeginTag(bpy.types.Operator):
             added = False 
             for target in context.selected_objects:
                 
-                _,trail_exists = get_registered_trailOp(target.name)
+                trail_exists = trail_is_live(target.name)
                 if not trail_exists:
                     context.active_pose_bone = None  
                     #in case in multi-object pose mode 
@@ -2630,6 +2639,42 @@ class POSE_OT_MotionTrailBeginTag(bpy.types.Operator):
         #this inserts an undo tag at the start of the motion trail so users can see how far to undo.
         bpy.ops.pose.custom_motion_trail_end_tag('INVOKE_DEFAULT')
         
+
+class POSE_OT_ReinitTrails(bpy.types.Operator):
+    '''Restart trails that were saved with the file but are no longer running, on the same objects and bones'''
+    bl_idname = "pose.motion_trail_reinit"
+    bl_label = "Re-init Trails"
+    bl_options = {'UNDO'}
+
+    @classmethod
+    def poll(cls,context):
+        return any(t.target_name not in dns for t in context.scene.motion_trail3D_settings.active_trails)
+
+    def execute(self, context):
+        sc = context.scene
+        stale = [(t.object_name,t.target_name) for t in sc.motion_trail3D_settings.active_trails if t.target_name not in dns]
+        for _,target_name in stale:
+            unregister_trailOp(target_name)
+        cleanup_orphan_trails()
+        for object_name,target_name in stale:
+            ob = bpy.data.objects.get(object_name)
+            if ob is None or not ob.animation_data:
+                self.report({'WARNING'}, "Motion Trail: cannot re-init '%s' (missing object or animation)" % target_name)
+                continue
+            if bpy.context.mode != 'OBJECT':
+                bpy.ops.object.mode_set(mode='OBJECT')
+            bpy.ops.object.select_all(action='DESELECT')
+            ob.select_set(True)
+            context.view_layer.objects.active = ob
+            is_bone = object_name != target_name and ob.type == 'ARMATURE' and target_name in ob.pose.bones
+            if is_bone:
+                bpy.ops.object.mode_set(mode='POSE')
+                for pb in ob.pose.bones:
+                    pb.select = False
+                ob.data.bones.active = ob.pose.bones[target_name].bone
+                ob.pose.bones[target_name].select = True
+            bpy.ops.pose.motion_trail_begin_tag('EXEC_DEFAULT',frame_preview_start=sc.frame_preview_start,frame_preview_end=sc.frame_preview_end)
+        return {'FINISHED'}
 
 class POSE_OT_DeactivateAll(bpy.types.Operator):
     '''End all motion trails (also use when no trail shows as active but a new one cannot be started)'''
@@ -6905,6 +6950,8 @@ class POSE_PT_Custom_Motion_Trail(bpy.types.Panel):
         if len(settings.active_trails) > 0:
             row.operator(POSE_OT_DeactivateAll.bl_idname,text='',icon='CANCEL')
         row.operator(POSE_OT_MotionTrailBeginTag.bl_idname,text='Motion Trail')
+        if any(t.target_name not in dns for t in settings.active_trails):
+            row.operator(POSE_OT_ReinitTrails.bl_idname,text='',icon='FILE_REFRESH')
         #row.operator(NULL_OT_NULL_OP.bl_idname,text='',icon='BLANK1')
         #row.operator(POSE_OT_AddTrackingPoint.bl_idname,text='',icon='PIVOT_CURSOR')
         #row.prop(settings,'add_tracking_point',text='',icon = 'PIVOT_CURSOR')
@@ -7638,6 +7685,7 @@ classes =  (Vector4Property,
             POSE_OT_MotionTrailBeginTag,
             POSE_OT_Deactivate,
             POSE_OT_DeactivateAll,
+            POSE_OT_ReinitTrails,
             POSE_OT_CustomMotionTrail,
             POSE_PT_Custom_Motion_Trail,
             MotionTrail3DSettings,
