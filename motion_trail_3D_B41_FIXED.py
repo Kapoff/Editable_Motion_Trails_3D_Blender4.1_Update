@@ -6073,6 +6073,12 @@ class POSE_OT_CustomMotionTrail(bpy.types.Operator):
             self.report({'WARNING'}, "View3D not found, cannot run motion trail3D operator")
             return {'CANCELLED'}
 
+        #active object may have changed since the begin tag created animation data; nothing created yet, so safe to bail
+        ob = context.active_object
+        if not (ob and ob.animation_data and ob.animation_data.action):
+            self.report({'WARNING'}, "Motion Trail: active object has no animation, cannot start trail")
+            return {'CANCELLED'}
+
         settings = context.scene.motion_trail3D_settings
         cleanup_orphan_trails()
 
