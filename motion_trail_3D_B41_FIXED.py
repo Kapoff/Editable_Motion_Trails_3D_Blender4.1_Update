@@ -850,6 +850,14 @@ def tupled_key(key):
 
 def is_handle_type_editable(handle_type):
     return handle_type in {'FREE','ALIGNED'}
+def make_handle_editable(key, side):
+    # AUTO/AUTO_CLAMPED -> ALIGNED (graph editor does same on drag), VECTOR -> FREE
+    t = getattr(key, 'handle_%s_type' % side)
+    if t in {'AUTO','AUTO_CLAMPED'}:
+        key.handle_left_type = key.handle_right_type = 'ALIGNED'
+    elif t == 'VECTOR':
+        setattr(key, 'handle_%s_type' % side, 'FREE')
+    return True
 def align_right_handle(key):
     
     # and not active_trail_data.key_objects[2][triplet_index].select):
@@ -3909,16 +3917,17 @@ class POSE_OT_CustomMotionTrail(bpy.types.Operator):
                     
                     
                     #False when frame change using jump key (desirable)
-                    if  bpy.context.screen.is_animation_playing:
-                            
+                    if  bpy.context.screen.is_animation_playing  and  (time.perf_counter() - getattr(self,'_last_play_sync',0) >= 0.1): #throttle ~10 Hz
+                        self._last_play_sync = time.perf_counter()
+
                         if  settings.increased_ctrl_update_while_playing:
                             #print_time('increasing scene_update rate')
                             #self.all_control_points_root.location = self.all_control_points_root.location
-                            self.target.id_data.location = self.target.id_data.location 
+                            self.target.id_data.location = self.target.id_data.location
 
                         if settings.increased_fcurve_update_while_playing:
                             #to sync fcurve changed to trail
-                            self.read_sample_points() 
+                            self.read_sample_points()
                     
 
                 self.render(context)
@@ -5392,7 +5401,7 @@ class POSE_OT_CustomMotionTrail(bpy.types.Operator):
                     if ((triplet[axis]  is not None )and  not channels[axis].lock) :
                         key = channels[axis].keyframe_points[triplet.indices[axis]]
 
-                        if is_handle_type_editable(key.handle_left_type):
+                        if make_handle_editable(key,'left'):
                             key.handle_left =(key.handle_left[0],position_local[axis])
                             #update locals .. but might as well recalc control values or whole triplet buffer due to affected splits..
                             #control_locals[axis][triplet_index][0] = key.handle_left[1]
@@ -5473,7 +5482,7 @@ class POSE_OT_CustomMotionTrail(bpy.types.Operator):
                     if ((triplet[axis]  is not None) and not channels[axis].lock):
                         key = channels[axis].keyframe_points[triplet.indices[axis]]
 
-                        if is_handle_type_editable(key.handle_right_type):
+                        if make_handle_editable(key,'right'):
                             key.handle_right =(key.handle_right[0],position_local[axis])
                             if not active_trail_data.key_objects[0][triplet_index].select_get():
                                 align_left_handle(key)
@@ -5696,7 +5705,7 @@ class POSE_OT_CustomMotionTrail(bpy.types.Operator):
                     if ((triplet[axis]  is not None )and  not channels[axis].lock) :
                         key = channels[axis].keyframe_points[triplet.indices[axis]]
 
-                        if is_handle_type_editable(key.handle_left_type):
+                        if make_handle_editable(key,'left'):
                             key.handle_left = (key.handle_left[0],local[axis])
                             if not active_trail_data.key_objects[2][triplet_index].select_get():
                                 align_right_handle(key)
@@ -5820,7 +5829,7 @@ class POSE_OT_CustomMotionTrail(bpy.types.Operator):
                         key = channels[axis].keyframe_points[triplet.indices[axis]]
 
                         
-                        if is_handle_type_editable(key.handle_right_type):
+                        if make_handle_editable(key,'right'):
                             key.handle_right = (key.handle_right[0], local[axis])
 
                             if not active_trail_data.key_objects[0][triplet_index].select_get():
@@ -7298,8 +7307,8 @@ class MotionTrail3DSettings(PropertyGroup):
     show_hidden_time : BoolProperty(name='Show Hidden Times',default=False)
 
     tracker_use_depth : BoolProperty(name='Tracker Use Depth Buffer',default=False)
-    increased_fcurve_update_while_playing : BoolProperty(name='Increased Control Update Rate While Animation Playing',default=True,description='Allows real time editing while animation playing. Whether to try to attempt to force scene to update while animation playing to try and increase trail update rate. Note: Only works as long as scene hitting render target FPS. Disabling will increase playback FPS.')
-    increased_ctrl_update_while_playing : BoolProperty(name='Increased FCurve Update Rate While Animation Playing',default=True,description='Allows real time Graph Editor editting while animation playing, independent of whether or not target FPS hit. Whether to resample local channels while animation playing. ')
+    increased_fcurve_update_while_playing : BoolProperty(name='Increased Control Update Rate While Animation Playing',default=False,description='Allows real time editing while animation playing. Whether to try to attempt to force scene to update while animation playing to try and increase trail update rate. Note: Only works as long as scene hitting render target FPS. Disabling will increase playback FPS.')
+    increased_ctrl_update_while_playing : BoolProperty(name='Increased FCurve Update Rate While Animation Playing',default=False,description='Allows real time Graph Editor editting while animation playing, independent of whether or not target FPS hit. Whether to resample local channels while animation playing. ')
 
 class MotionTrail3DPropertyObject(PropertyGroup):
     tracking_points : CollectionProperty(type=TrackingPoint)
