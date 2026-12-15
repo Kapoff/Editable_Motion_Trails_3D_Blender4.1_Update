@@ -2544,11 +2544,12 @@ class POSE_OT_MotionTrailBeginTag(bpy.types.Operator):
                 
                 _,trail_exists = get_registered_trailOp(target.name) 
                 if not trail_exists:
-                    added= True
                     context.active_pose_bone = target 
                     #in case in multi-object pose mode 
                     context.active_object = target.id_data 
-                    self.invoke_trail(context)
+                    if self.invoke_trail(context) is False:
+                        continue
+                    added= True
                     print_time('trail activated for bone: ' + target.name)
 
             if added:
@@ -2562,11 +2563,12 @@ class POSE_OT_MotionTrailBeginTag(bpy.types.Operator):
                 
                 _,trail_exists = get_registered_trailOp(target.name)
                 if not trail_exists:
-                    added= True
                     context.active_pose_bone = None  
                     #in case in multi-object pose mode 
                     context.active_object = target 
-                    self.invoke_trail(context)
+                    if self.invoke_trail(context) is False:
+                        continue
+                    added= True
                     print_time('trail activated for object: ' + target.name)
             if added:
                 #adds all new trails to global draw callback
@@ -2579,6 +2581,9 @@ class POSE_OT_MotionTrailBeginTag(bpy.types.Operator):
         #todo: if obj mode, go through all selected objects and call trail op on them.... but trail op itself looks for the target... so will need to either override context or set prop between op calls
         #convenience: default to creating action if it doesn't exist
         animation_data = context.active_object.animation_data
+        if animation_data and not animation_data.action and len(animation_data.nla_tracks) > 0:
+            self.report({'WARNING'}, "Motion Trail: animation comes only from NLA (no active action). Not supported yet; push down/bake to an action first.")
+            return False
         if not animation_data:
             animation_data = context.active_object.animation_data_create()
         if not animation_data.action:
@@ -7582,8 +7587,8 @@ def dns_try_remove_handle(handle_name):
     if handle_name in dns:
         dns[handle_name].remove_callback()
         #print('properly disposed handle: ' + handle_name)
+    # handle is only registered once a trail was created; nothing to remove otherwise
     else:
-        print('WARNING: handle not in dns: ' + handle_name)
         pass
         
 def unregister_handles():
