@@ -3981,6 +3981,19 @@ class POSE_OT_CustomMotionTrail(bpy.types.Operator):
             #if  self.ignore_control_update_once and len(self.allowed_control_update) == 0:
             #    print_time('ignored yet allowed is empty??: ' + update.id.name + '  ' + time_string())
         
+        #controls are pooled: undo user constraints/reparenting on them (one console note)
+        root = self.all_control_points_root
+        col_name = self.target_name + ' trail3D'
+        for u in depsgraph.updates:
+            if u.is_updated_transform and isinstance(u.id,bpy.types.Object) and u.id.get(TAG_triplet_index) is not None:
+                ctrl = bpy.data.objects.get(u.id.name)
+                if ctrl is not None and (ctrl.constraints or ctrl.parent != root) and any(c.name == col_name for c in ctrl.users_collection):
+                    print_time('control {0} had constraint/parent changes; reset'.format(ctrl.name))
+                    for con in list(ctrl.constraints):
+                        ctrl.constraints.remove(con)
+                    ctrl.parent = root
+                    ctrl.matrix_parent_inverse = Matrix.Identity(4)
+
         #frame changes move animated parents legitimately (cache is per frame), so only flag edits made on a still frame
         frame_still = self.stale_check_frame == scene.frame_current
         self.stale_check_frame = scene.frame_current
