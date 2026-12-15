@@ -205,3 +205,16 @@ Failure: constraint or parent remains.
 ### W5-6 Not implemented
 - #26, #27, #28: GUI-test only, no change (see issue comments).
 - #30 loop-key, #31 sub-frame samples: too large, skipped.
+
+## Wave 6
+
+### W6-1 Install zip and smoke test (#43, #44, #51)
+tested headless: partial (package import, register/unregister x3, path_to_curve; no real Install from Disk, no GUI).
+1. Build zip: `blender -b --command extension build --source-dir motion_trail_3d --output-dir dist` (create `dist` first). Or use an existing `motion_trail_3d_v2-2.0.0.zip`.
+2. Disable and remove the old legacy "Motion Trail 3D" add-on in Preferences > Add-ons (avoid two copies).
+3. Edit > Preferences > Get Extensions > top-right dropdown > Install from Disk, pick the zip. Enable "Motion Trail 3D V2".
+4. Open Window > Toggle System Console. Expand the add-on in the list: preferences (colors, sizes) show, no traceback.
+5. Cube with location keys at 1, 15, 30. N panel > Motion Trail tab: start trail, drag a key sphere, press Ctrl+Z, end trail.
+6. Disable then enable the extension 3 times; each time start and end a trail.
+Expected: no console errors, no `bl_idname` / `ReferenceError` messages, panel appears and disappears with enable state, no orphan `trailctrl__*` empties after disable.
+Failure: install error, add-on prefs missing or error about `bl_idname`, panel absent, tracebacks.

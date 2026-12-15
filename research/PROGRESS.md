@@ -20,7 +20,7 @@
 | #24 B-13 speed gradient | skipped (needs GPU visual check) | none |
 | #62-#69, #71 | already-fixed by Wave 1/2, awaiting GUI test | see Wave 1/2 |
 | #5, #6, #26-#33 | not attempted | none |
-| #43-#55 | skipped by instruction | none |
+| #43-#55 | done in Wave 6 | see Wave 6 |
 
 # Wave 4 progress
 
@@ -43,3 +43,21 @@
 | #6 harden controls | done (constraints+parent), Refs | a4cf30e |
 | #26, #27, #28 | GUI-test only, commented | none |
 | #30 loop key, #31 sub-frame | skipped, too large, commented | none |
+
+# Wave 6 progress (Extensions packaging)
+
+| Issue | Status | Commit |
+|---|---|---|
+| #43 C-1 package layout | done, closed (headless register x3 + path_to_curve OK) | c9a8a8d |
+| #44 C-2 manifest | done, closed (validate + build OK) | 2eb9ccb |
+| #46 C-4 permissions | none needed, closed (no network, debug file write off by default) | 2eb9ccb |
+| #47 C-5 drop bl_info | done, closed | c9a8a8d |
+| #48 C-6 no external imports | verified, closed (bpy, gpu, mathutils, blf, bpy_extras only) | none |
+| #49 C-7 extension rules | prefs bl_idname = __package__, no sys.path edits, closed | c9a8a8d |
+| #50 C-8 clean register/unregister | register/unregister x3 OK headless; handlers also covered Wave 1; left open for GUI enable/disable loop | none |
+| #51 C-9 validate/build | done, closed (zip builds, 76 KB); install-from-disk untested | 2eb9ccb |
+| #52 C-10 repo hygiene | .gitignore dist/ + README done; docs/screenshots missing, left open | 3aca05d |
+| #45 C-3 license | not done: needs author permission/legal; left open | none |
+| #53 C-11 submission, #54 C-12 release, #55 C-13 cleanup | not done / #55 partial (filename renamed) | none |
+
+Notes: `dist` folder must exist before `extension build`. Zip not committed.
