@@ -2722,6 +2722,48 @@ class POSE_OT_InsertTrailKey(bpy.types.Operator):
         target.keyframe_insert(prop)
         return {'FINISHED'}
 
+class POSE_OT_SmoothTrail(bpy.types.Operator):
+    '''Smooth the active trail target's keyed values inside the preview range (range end keys stay fixed)'''
+    bl_idname = "pose.motion_trail_smooth"
+    bl_label = "Smooth Trail Over Range"
+    bl_options = {'REGISTER','UNDO'}
+
+    iterations : IntProperty(name='Iterations',default=1,min=1,max=50,description='Smoothing passes; more passes give a smoother path')
+
+    @classmethod
+    def poll(cls,context):
+        target = context.active_pose_bone if context.mode == 'POSE' else context.active_object
+        return target is not None and get_registered_trailOp(target.name)[1] is not None
+
+    def execute(self, context):
+        scene = context.scene
+        is_bone = context.mode == 'POSE'
+        target = context.active_pose_bone if is_bone else context.active_object
+        trailOp = get_registered_trailOp(target.name)[1]
+        prop = 'location'
+        if trailOp.trail_mode == 'ROTATION':
+            prop = {'QUATERNION':'rotation_quaternion','AXIS_ANGLE':'rotation_axis_angle'}.get(target.rotation_mode,'rotation_euler')
+        path = ('pose.bones["{0}"].{1}'.format(target.name,prop)) if is_bone else prop
+        ad = context.active_object.animation_data
+        if ad is None or ad.action is None:
+            return {'CANCELLED'}
+        start,end = scene.frame_preview_start,scene.frame_preview_end
+        for bag in _action_bags(ad.action,getattr(ad,'action_slot',None)):
+            for fc in bag.fcurves:
+                if fc.data_path != path:
+                    continue
+                pts = [p for p in fc.keyframe_points if start <= p.co[0] <= end]
+                for _ in range(self.iterations):
+                    vals = [p.co[1] for p in pts]
+                    for i in range(1,len(pts)-1):
+                        delta = (vals[i-1]+2*vals[i]+vals[i+1])/4 - vals[i]
+                        pts[i].co[1] += delta
+                        pts[i].handle_left[1] += delta
+                        pts[i].handle_right[1] += delta
+                fc.update()
+        scene.frame_set(scene.frame_current)#redraw..
+        return {'FINISHED'}
+
 class POSE_OT_DeactivateAll(bpy.types.Operator):
     '''End all motion trails (also use when no trail shows as active but a new one cannot be started)'''
     bl_idname = "pose.motion_trail_deactivate_all"
@@ -7004,6 +7046,7 @@ class POSE_PT_Custom_Motion_Trail(bpy.types.Panel):
         #row.operator(POSE_OT_MeshFromTrackingPoints.bl_idname,text='',icon='OUTLINER_DATA_MESH')
         #row.operator(NULL_OT_NULL_OP.bl_idname,text='',icon='BLANK1')
         row.operator(POSE_OT_InsertTrailKey.bl_idname,text='',icon='KEY_HLT')
+        row.operator(POSE_OT_SmoothTrail.bl_idname,text='',icon='MOD_SMOOTH')
         row.operator(POSE_OT_PathToMesh.bl_idname,text='',icon='MESH_DATA')
         row.prop(settings,'trail_use_depth',text='',icon='IMAGE_ZDEPTH')
         row.prop(settings,'increased_fcurve_update_while_playing',text='',icon='NEXT_KEYFRAME')
@@ -7735,6 +7778,7 @@ classes =  (Vector4Property,
             POSE_OT_Deactivate,
             POSE_OT_DeactivateAll,
             POSE_OT_InsertTrailKey,
+            POSE_OT_SmoothTrail,
             POSE_OT_ReinitTrails,
             POSE_OT_CustomMotionTrail,
             POSE_PT_Custom_Motion_Trail,
