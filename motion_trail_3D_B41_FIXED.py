@@ -2605,8 +2605,12 @@ class POSE_OT_MotionTrailBeginTag(bpy.types.Operator):
         #todo: if obj mode, go through all selected objects and call trail op on them.... but trail op itself looks for the target... so will need to either override context or set prop between op calls
         #convenience: default to creating action if it doesn't exist
         animation_data = context.active_object.animation_data
-        if animation_data and not animation_data.action and len(animation_data.nla_tracks) > 0:
-            self.report({'WARNING'}, "Motion Trail: animation comes only from NLA (no active action). Not supported yet; push down/bake to an action first.")
+        act = animation_data.action if animation_data else None
+        #an active action without fcurves (for this object's slot) counts as no action
+        if act and not hasattr(act,'fcurves') and not any(len(bag.fcurves) for bag in _action_bags(act, getattr(animation_data,'action_slot',None))):
+            act = None
+        if animation_data and not act and len(animation_data.nla_tracks) > 0:
+            self.report({'WARNING'}, "Motion Trail: animation comes only from NLA (no keyed active action). Not supported yet; push down/bake to an action first.")
             return False
         if not animation_data:
             animation_data = context.active_object.animation_data_create()
