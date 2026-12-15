@@ -6,7 +6,7 @@ bl_info = {
     "name": "Motion Trail 3D",
     "author": "Wayde Brandon Moss",
     "version": (1, 2,26,20),
-    "blender": (2, 80, 0),
+    "blender": (5, 2, 0),
     "location": "(PoseMode) View3D > UI Panel > Tool > Motion Trail 3D",
     "description": "Provides 3DView editable motion trails for animating bones and objects",
     "category": "Animation",
@@ -40,8 +40,32 @@ from bpy.app import handlers
 from bpy.types import ChildOfConstraint, CopyLocationConstraint,CopyRotationConstraint,CopyScaleConstraint,CopyTransformsConstraint,KinematicConstraint,StretchToConstraint,TrackToConstraint,DampedTrackConstraint,LockedTrackConstraint
 
 
-import bgl
 import blf
+# --- Blender 5.x slotted-action shim (Action.fcurves / Action.groups were removed) ---
+def _action_bags(action):
+    for layer in getattr(action, 'layers', ()):
+        for strip in layer.strips:
+            if strip.type == 'KEYFRAME':
+                yield from strip.channelbags
+
+def action_fcurves_find(action, data_path, index=0):
+    if hasattr(action, 'fcurves'):
+        return action.fcurves.find(data_path, index=index)
+    # shortcut: first slot with a match wins, ignores which slot the object uses
+    for bag in _action_bags(action):
+        fc = bag.fcurves.find(data_path, index=index)
+        if fc is not None:
+            return fc
+    return None
+
+def action_group_channels(action, name):
+    if hasattr(action, 'groups'):
+        return action.groups[name].channels
+    for bag in _action_bags(action):
+        if name in bag.groups:
+            return bag.groups[name].channels
+    raise KeyError(name)
+
 import bpy_extras
 from bpy_extras import view3d_utils
 dns = bpy.app.driver_namespace
@@ -1977,10 +2001,10 @@ class IndirectChannel(object):
             raise Exception()
     
     def exists(self):
-        return (self.action_name in bpy.data.actions) and  (bpy.data.actions[self.action_name].fcurves.find(self.data_path,index=self.array_index) != None )
+        return (self.action_name in bpy.data.actions) and  (action_fcurves_find(bpy.data.actions[self.action_name],self.data_path,self.array_index) != None )
 
     def deref(self):
-        return bpy.data.actions[self.action_name].fcurves.find(self.data_path,index=self.array_index)
+        return action_fcurves_find(bpy.data.actions[self.action_name],self.data_path,self.array_index)
 
 class NULL_OT_NULL_OP(bpy.types.Operator):
     bl_idname = "pose.null_op"
@@ -2046,9 +2070,9 @@ class POSE_OT_Flip_Quaternion_Ipo_Direction(bpy.types.Operator):
         if context.mode == 'POSE':
             pose_bone = context.active_pose_bone
             data_path =  'pose.bones["{0}"].rotation_quaternion'.format(pose_bone.name)
-            channels = [action.fcurves.find(data_path,index=i) for i in range(0,4) ]
+            channels = [action_fcurves_find(action,data_path,i) for i in range(0,4) ]
         else:
-            channels = [action.fcurves.find('rotation_quaternion',index=i) for i in range(0,4)]
+            channels = [action_fcurves_find(action,'rotation_quaternion',i) for i in range(0,4)]
         
         for channel in channels:
             if (channel is not None )and( not channel.lock) and (not channel.hide):
@@ -3088,7 +3112,7 @@ class POSE_OT_CustomMotionTrail(bpy.types.Operator):
                             root.keyframe_insert('scale',index=-1,frame=self.frame_start,group=TAG_root_action_group)
                             root.keyframe_insert('scale',index=-1,frame=self.frame_end,group=TAG_root_action_group)
 
-                            root_channels = root.animation_data.action.groups[TAG_root_action_group].channels
+                            root_channels = action_group_channels(root.animation_data.action,TAG_root_action_group)
                             #print([f'{channel.data_path}[{channel.array_index}]' for channel in root_channels])
                             for channel in root_channels:
                                 channel.convert_to_samples(self.frame_start,self.frame_end+1)
@@ -3159,7 +3183,7 @@ class POSE_OT_CustomMotionTrail(bpy.types.Operator):
                         root.keyframe_insert('scale',index=-1,frame=self.frame_start,group="__gen_motiontrail3d__")
                         root.keyframe_insert('scale',index=-1,frame=self.frame_end,group="__gen_motiontrail3d__")
 
-                        root_channels = root.animation_data.action.groups["__gen_motiontrail3d__"].channels
+                        root_channels = action_group_channels(root.animation_data.action,"__gen_motiontrail3d__")
                         #just a check to ensure channels are in the above order..
                         #print([f'{channel.data_path}[{channel.array_index}]' for channel in root_channels])
                         for channel in root_channels:
@@ -3278,7 +3302,7 @@ class POSE_OT_CustomMotionTrail(bpy.types.Operator):
                     child_dependency_matrices = dependency_trail.child_dependency_matrices
 
                     root = self.all_control_points_root                    
-                    root_channels = root.animation_data.action.groups[TAG_root_action_group].channels
+                    root_channels = action_group_channels(root.animation_data.action,TAG_root_action_group)
 
                     #print_time('writing to anim probably leads to snapping')
                     for i in range(0,frames_length):
@@ -6091,7 +6115,7 @@ class POSE_OT_CustomMotionTrail(bpy.types.Operator):
             #   check if key in trail range time aligns with a triplet's co time axis
             #       store nonloc key paired with triplet index. Handle offsets calculated at time of drag.
             # workflow: handle times are not time synced. 
-            nonloc_channels = [channel for channel in self.action.groups[self.active_pose_bone.name].channels if 'location' not in channel.data_path]
+            nonloc_channels = [channel for channel in action_group_channels(self.action,self.active_pose_bone.name) if 'location' not in channel.data_path]
             self.sync_collection = SyncChannelsBuffer(len(nonloc_channels))
 
             for i,cur_sync_channel in enumerate(nonloc_channels):
