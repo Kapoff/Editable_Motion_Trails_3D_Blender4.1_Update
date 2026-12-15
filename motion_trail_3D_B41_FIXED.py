@@ -358,6 +358,20 @@ def get_registered_trailOp(target_name):
             return i,item 
     return -1,None 
 
+@persistent
+def cleanup_orphan_trails(*_):
+    '''undo past a trail deletion restores its ctrl empties/collection with no trail owning them; remove them.'''
+    try:
+        active = {t.target_name for s in bpy.data.scenes for t in s.motion_trail3D_settings.active_trails}
+        for col in list(bpy.data.collections):
+            if col.name.endswith(' trail3D') and col.name[:-8] not in active \
+                    and any(o.name.endswith('.motion_trail_root') for o in col.objects):
+                for o in list(col.objects):
+                    bpy.data.objects.remove(o,do_unlink=True)
+                bpy.data.collections.remove(col)
+    except Exception as e:
+        print_time('orphan trail cleanup failed: ' + str(e))
+
 def create_mesh(object_name='object',mesh_name='mesh'):
     data = bpy.data
     scene = bpy.context.scene
@@ -6060,6 +6074,7 @@ class POSE_OT_CustomMotionTrail(bpy.types.Operator):
             return {'CANCELLED'}
 
         settings = context.scene.motion_trail3D_settings
+        cleanup_orphan_trails()
 
         self.reset_instance_fields()
         self.is_disposed=False 
@@ -7562,6 +7577,10 @@ def register():
     bpy.types.Object.motion_trail3D = PointerProperty(type=MotionTrail3DPropertyObject)
     bpy.types.PoseBone.motion_trail3D = PointerProperty(type=MotionTrail3DPropertyBone)
 
+    for h in (handlers.undo_post, handlers.redo_post, handlers.load_post):
+        if cleanup_orphan_trails not in h:
+            h.append(cleanup_orphan_trails)
+
     #print('pre count:' + str(len(handlers.depsgraph_update_post)))
     #handlers.depsgraph_update_post.clear()
 
@@ -7571,6 +7590,9 @@ def unregister():
     global unregistered
     unregistered=True
     unregister_handles()
+    for h in (handlers.undo_post, handlers.redo_post, handlers.load_post):
+        if cleanup_orphan_trails in h:
+            h.remove(cleanup_orphan_trails)
 
     from bpy.utils import unregister_class
     for cls in classes:
