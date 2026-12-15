@@ -42,17 +42,22 @@ from bpy.types import ChildOfConstraint, CopyLocationConstraint,CopyRotationCons
 
 import blf
 # --- Blender 5.x slotted-action shim (Action.fcurves / Action.groups were removed) ---
-def _action_bags(action):
+def _action_bags(action, slot=None):
     for layer in getattr(action, 'layers', ()):
         for strip in layer.strips:
             if strip.type == 'KEYFRAME':
-                yield from strip.channelbags
+                if slot is None:
+                    yield from strip.channelbags
+                else:
+                    bag = strip.channelbag(slot)
+                    if bag is not None:
+                        yield bag
 
-def action_fcurves_find(action, data_path, index=0):
+def action_fcurves_find(action, data_path, index=0, slot=None):
     if hasattr(action, 'fcurves'):
         return action.fcurves.find(data_path, index=index)
-    # shortcut: first slot with a match wins, ignores which slot the object uses
-    for bag in _action_bags(action):
+    # slot=None (no owner known): first slot with a match wins
+    for bag in _action_bags(action, slot):
         fc = bag.fcurves.find(data_path, index=index)
         if fc is not None:
             return fc
@@ -2011,6 +2016,7 @@ class IndirectAction(object):
     
 class IndirectChannel(object):
     
+    object_name = None #owner object; when set, only that object's action slot is searched
     def __init__(self,action_name,data_path,array_index):
         self.action_name= action_name
         self.data_path= data_path
@@ -2023,10 +2029,14 @@ class IndirectChannel(object):
             raise Exception()
     
     def exists(self):
-        return (self.action_name in bpy.data.actions) and  (action_fcurves_find(bpy.data.actions[self.action_name],self.data_path,self.array_index) != None )
+        return (self.action_name in bpy.data.actions) and  (self.deref() != None )
+
+    def owner_slot(self):
+        ob = bpy.data.objects.get(self.object_name) if self.object_name else None
+        return ob.animation_data.action_slot if ob and ob.animation_data and hasattr(ob.animation_data,'action_slot') else None
 
     def deref(self):
-        return action_fcurves_find(bpy.data.actions[self.action_name],self.data_path,self.array_index)
+        return action_fcurves_find(bpy.data.actions[self.action_name],self.data_path,self.array_index,self.owner_slot())
 
 class NULL_OT_NULL_OP(bpy.types.Operator):
     bl_idname = "pose.null_op"
@@ -6631,6 +6641,10 @@ class POSE_OT_CustomMotionTrail(bpy.types.Operator):
             'ZYX'        : (0,0,0),
         }
 
+
+        for _chs in (self.ptr_channels_location,self.ptr_channels_scale,*self.ptr_channels_rotation.values()):
+            for _ch in _chs:
+                _ch.object_name = context.active_object.name
 
         self.trail_location_data = TrailChannelsData('LOCATION', self.ptr_channels_location,self.frame_start,self.frame_end)
         self.trail_rotation_data = {}
