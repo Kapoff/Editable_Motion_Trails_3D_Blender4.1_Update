@@ -77,3 +77,68 @@ tested headless: yes (GUI-sim) for a same-armature Copy Location follower; follo
 2. Drag a key cube (G) in the viewport.
 Expected: Bone and DEF both move, immediately.
 Failure: only Bone moves. Then check the real rig: constraint spaces, whether the deform skeleton is a separate armature object, drivers, and whether it follows after changing frame once (depsgraph issue) or never.
+
+
+## Wave 3
+
+### W3-1 Hide non-editable handles (#12, 00def3f)
+tested headless: yes (GUI-sim): 8 handles, 2 visible after hiding Auto ones, 8 restored.
+1. Bone or object with 3 keys whose handle types are Auto Clamped or Vector. Start a trail.
+2. Panel: tick "Hide non-editable handles".
+Expected: handle spheres of Auto/Vector keys disappear; Aligned/Free handles stay. Untick: all return.
+Failure: handles stay, or show_handles off still shows handles after untick.
+
+### W3-2 Control filter (#2, aa5ac27)
+tested headless: yes: selected-only 3 of 30, near frame 20 range 2 gave 5, All restores; key data unchanged.
+1. Dense keys (30+). Start trail. Panel: Control Filter = Selected Keys.
+2. Select a few keys in Graph Editor/Dope Sheet.
+Expected: only controls of selected keys visible. Set Near Current Frame, range 10, scrub: controls follow frame. All restores everything.
+Failure: controls missing after returning to All, or keys modified.
+
+### W3-3 Lock time with value (#3, 447c70c)
+tested headless: yes: lock on gives value-only change; lock off retimes 10 to 14.
+1. Trail with time controls visible. Tick "Lock time with value" (default on).
+2. Drag a value cube.
+Expected: key frame does not shift. Untick, drag same cube and a time control: time changes.
+Failure: key retimes with lock on.
+
+### W3-4 Extras overlay warning (#16, e5d4eaa)
+tested headless: yes (handle auto-convert); warning label not visually checked.
+1. Start trail. Viewport Overlays > Extras off.
+Expected: panel shows "Overlays > Extras is off: controls hidden." Turn Extras on: warning gone, controls visible.
+2. Drag an Auto Clamped handle: type becomes Aligned.
+Failure: no warning, or handle does not drag.
+
+### W3-5 Connected bone warning (#17, b7839c7)
+tested headless: no (label only).
+1. Armature, child bone with Connected on. Select it in pose mode, open panel.
+Expected: warning label about connected bone. Disconnect in Edit mode: warning gone.
+Failure: no label.
+
+### W3-6 Tooltips and icons (#15, 0edcdbf)
+tested headless: yes (icon names validated at register).
+1. Hover each panel button and checkbox.
+Expected: sensible tooltip text, no blank icons. Failure: missing tooltip or empty icon box.
+
+### W3-7 Re-init trails after load (#20, d97df09)
+tested headless: yes: save/load leaves stale entries, Re-init restored 2 trails (object and bone).
+1. Start trail on an object and on a bone. Save, reopen file.
+2. Open panel: "Re-init Trails" button appears. Click it.
+Expected: both trails drawn again with controls. You can also start a new trail on a target with a stale entry without it being blocked.
+Failure: no button, trails missing after click, or begin refuses.
+
+### W3-8 Insert Key button (#25, 629f2e2)
+tested headless: yes: poll false without trail, keys 4 to 5 after insert, control empties updated.
+1. Start trail on a target. Move to a frame with no key.
+2. Click the key icon next to the path-to-mesh button.
+Expected: key at current frame on target, new controls appear, path unchanged. Without an active trail the button is disabled.
+Failure: no key, or controls not updated until frame change.
+
+### W3-9 Verification-only issues (#1, #4, #18, #21, #23)
+tested headless: partial.
+- #1: after dragging controls, controls have no animation_data (checked headless). GUI: Outliner Blender File > Actions shows no new Action.
+- #4: delete a control empty in the viewport (X). Expected: trail keeps working, pool rebuilt, no console traceback.
+- #18: with a time control, right drag raises time, left drag lowers it (checked headless).
+- #21: Empty targets work headless. Still needs GUI for F-05, F-13, F-20.
+- #23: edit an fcurve in Graph Editor, insert keyframe, change key type: controls follow (checked headless).
+Failure for each: traceback in console or controls out of date.
