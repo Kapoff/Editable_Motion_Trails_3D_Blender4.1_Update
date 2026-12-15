@@ -170,3 +170,38 @@ Failure: key value changes, or key does not retime.
 ### W4-4 Not implemented
 - #61: not reproducible; findings commented, awaiting reporter crash log.
 - #59: large redesign, not feasible as small diff.
+
+## Wave 5
+
+### W5-1 Linked library object (#29, a2b9c94)
+tested headless: yes: linked object gets no trail, no traceback. Warning text not seen.
+1. File A: animated Cube, save. File B: Link the Cube (File > Link). Select it, click Motion Trail.
+Expected: warning "linked from a library", no trail. Make Library Override, start trail: works.
+Failure: traceback or controls created on linked data.
+
+### W5-2 Path To Curve (#33, 2733ee4)
+tested headless: yes: 30 points, 0 deviation from object path.
+1. Animated object, preview range 1-30. Click the curve icon next to the Path To Mesh icon.
+Expected: Bezier curve "path_<name>" through every frame position. Pose mode: select bones, adjust Head Tail in dialog.
+Failure: no curve, or curve offset from the path.
+
+### W5-3 Fit Control Size To View (#32, db16688)
+tested headless: yes: scale changes with view distance (0.074 to 0.017).
+1. Start trail. Zoom in or out. Panel > Fit Control Size To View.
+Expected: controls resize to a readable size. Failure: no change or huge/tiny controls.
+
+### W5-4 Stale parent warning (#5, 61a1006)
+tested headless: partial: flag set on parent move at idle frame.
+1. Parent Cube to an Empty, start trail on Cube. Move the Empty without changing frame.
+Expected: Active Trails panel shows "Parent/constraint changed: click refresh". Click the refresh icon: warning clears, trail updates. Scrubbing the timeline with an animated parent must not show the warning.
+Failure: no warning, warning stays after refresh, or warning on scrub. Pose bone parent edits are not detected.
+
+### W5-5 Control hardening (#6, a4cf30e)
+tested headless: partial: constraint removed from control.
+1. Start trail. Add a constraint to a control empty, then Ctrl+P it to another object.
+Expected: constraint removed, control back under the trail root, console note, trail still correct.
+Failure: constraint or parent remains.
+
+### W5-6 Not implemented
+- #26, #27, #28: GUI-test only, no change (see issue comments).
+- #30 loop-key, #31 sub-frame samples: too large, skipped.

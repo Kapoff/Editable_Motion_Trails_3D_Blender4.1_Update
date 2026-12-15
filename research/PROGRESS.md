@@ -31,3 +31,15 @@
 | #57 retime from viewport | already present (Time Handles), closed | none |
 | #61 NLA window loop | investigated, not reproducible, commented | none |
 | #59 GPU overlay | investigated, too large, commented | none |
+
+# Wave 5 progress
+
+| Issue | Status | Commit |
+|---|---|---|
+| #29 linked armature message | done, Refs (override untested) | a2b9c94 |
+| #33 trail to Bezier curve | done, closed (headless verified) | 2733ee4 |
+| #32 fit control size to view | done as button, Refs | db16688 |
+| #5 stale parent warning | done, Refs (GUI check) | 61a1006 |
+| #6 harden controls | done (constraints+parent), Refs | a4cf30e |
+| #26, #27, #28 | GUI-test only, commented | none |
+| #30 loop key, #31 sub-frame | skipped, too large, commented | none |
