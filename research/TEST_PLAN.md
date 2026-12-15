@@ -142,3 +142,31 @@ tested headless: partial.
 - #21: Empty targets work headless. Still needs GUI for F-05, F-13, F-20.
 - #23: edit an fcurve in Graph Editor, insert keyframe, change key type: controls follow (checked headless).
 Failure for each: traceback in console or controls out of date.
+
+## Wave 4
+
+### W4-1 Bone tail tracking point (#60, c3aa5cb)
+tested headless: yes: tracker world position equals bone tail (error 6e-8). Drawing not visually checked.
+1. Armature with an animated bone. Pose mode, select bone, start a trail.
+2. Properties > Bone tab > Motion Trail Tracking Points: click the bone-icon button.
+3. Scrub the timeline.
+Expected: a "bone_tail" tracker path is drawn at the bone tip, following it. Head trail still editable.
+Failure: path at head, or traceback. Not done: editable trail at tail.
+
+### W4-2 Smooth trail over range (#70, 5810252)
+tested headless: yes: zigzag keys 0,5,0,5,0,5,0, range 5..25, 2 iterations gave 5,3.125,2.5,3.125,5 (range end keys fixed).
+1. Object with jagged location keys. Start trail. Set Timeline preview range around the span to smooth.
+2. Click the smooth icon (next to the key icon) in the trail panel. Adjust Iterations in the redo panel.
+Expected: keys in range smoothed, trail and controls update, keys at range ends unchanged. Ctrl+Z restores.
+Failure: controls out of date, keys outside range changed.
+
+### W4-3 Retime from viewport (#57, existing feature)
+tested headless: earlier (W3-3, W3-9).
+1. Start trail on a key with free handles. Enable "Time Handles" in the panel.
+2. Drag a time control along the trail (Lock time with value off for value controls).
+Expected: key moves in time, value unchanged, like X move in the Action Editor.
+Failure: key value changes, or key does not retime.
+
+### W4-4 Not implemented
+- #61: not reproducible; findings commented, awaiting reporter crash log.
+- #59: large redesign, not feasible as small diff.

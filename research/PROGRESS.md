@@ -20,4 +20,14 @@
 | #24 B-13 speed gradient | skipped (needs GPU visual check) | none |
 | #62-#69, #71 | already-fixed by Wave 1/2, awaiting GUI test | see Wave 1/2 |
 | #5, #6, #26-#33 | not attempted | none |
-| #43-#55, #59, #60, #70 | skipped by instruction | none |
+| #43-#55 | skipped by instruction | none |
+
+# Wave 4 progress
+
+| Issue | Status | Commit |
+|---|---|---|
+| #60 bone tail trail | done as display-only tracker point, Refs (needs GUI) | c3aa5cb |
+| #70 smooth over range | done, closed (headless verified) | 5810252 |
+| #57 retime from viewport | already present (Time Handles), closed | none |
+| #61 NLA window loop | investigated, not reproducible, commented | none |
+| #59 GPU overlay | investigated, too large, commented | none |
